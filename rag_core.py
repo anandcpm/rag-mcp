@@ -1,7 +1,9 @@
 import os
 import re
 import json
+import logging
 import textwrap
+import time
 from typing import Dict, List, Tuple
 from pathlib import Path
 
@@ -14,15 +16,19 @@ EMBED_MODEL = os.getenv("EMBED_MODEL", "text-embedding-3-small")
 LLM_MODEL = os.getenv("LLM_MODEL", "gpt-6-luna")
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "200"))
 TOP_K_DEFAULT = int(os.getenv("TOP_K_DEFAULT", "4"))
+OPENAI_TIMEOUT = float(os.getenv("OPENAI_TIMEOUT", "20"))  # seconds per attempt
+OPENAI_MAX_RETRIES = int(os.getenv("OPENAI_MAX_RETRIES", "2"))  # the SDK backs off between attempts
 MIN_SOURCES = 2  # cite at least this many distinct files when the corpus has them
+
+log = logging.getLogger("rag")
 
 # Initialize the OpenAI client (fail fast if key missing)
 _API_KEY = os.getenv("OPENAI_API_KEY")
 if not _API_KEY:
     raise RuntimeError("OPENAI_API_KEY is not set")
-client = OpenAI(api_key=_API_KEY)
+client = OpenAI(api_key=_API_KEY, timeout=OPENAI_TIMEOUT, max_retries=OPENAI_MAX_RETRIES)
 
-# Globals (preloaded on first use): one list entry and one matrix row per chunk
+# Globals (preloaded when the server launches): one list entry and one matrix row per chunk
 _CHUNKS: List[str] = []
 _SOURCES: List[str] = []
 _CHUNK_EMBEDS: np.ndarray | None = None  # shape: (N, d), unit-length rows
@@ -159,17 +165,23 @@ def ask_faq_core(question: str, top_k: int = TOP_K_DEFAULT) -> Dict[str, object]
     if _CHUNK_EMBEDS is None:
         _preload()
 
-    top_idx = _retrieve(_embed_query(q), top_k)
+    start = time.perf_counter()
+    q_emb = _embed_query(q)
+    top_idx = _retrieve(q_emb, top_k)
     context = "\n\n".join(f"From {_SOURCES[i]}:\n{_CHUNKS[i]}" for i in top_idx)
     answer = _generate_answer(context, q)
     retrieved = list(dict.fromkeys(_SOURCES[i] for i in top_idx))  # distinct, best first
+    # Log scores, not the question: questions may contain personal details.
+    hits = [f"{_SOURCES[i]}:{_CHUNK_EMBEDS[i] @ q_emb:.2f}" for i in top_idx]
+    log.info("answered in %.1fs, hits=%s", time.perf_counter() - start, hits)
     return {"answer": answer, "sources": _pick_sources(answer, retrieved)}
 
 # ---------------- Module preload ----------------
 def _preload() -> None:
     """Load and chunk FAQs, compute embeddings, L2-normalize rows, assign globals.
 
-    Runs on first use, not at import, so tests stay offline.
+    Runs at server launch (or first use in the CLI), not at import, so tests
+    stay offline.
     """
     global _CHUNKS, _SOURCES, _CHUNK_EMBEDS
     chunks, sources = _load_and_chunk_faqs(FAQ_DIR)
@@ -178,6 +190,7 @@ def _preload() -> None:
     embeds = _embed_texts(chunks)
     _CHUNKS, _SOURCES = chunks, sources
     _CHUNK_EMBEDS = embeds  # last, because it marks the index as ready
+    log.info("indexed %d chunks from %d files", len(chunks), len(set(sources)))
 
 # ---------------- Optional CLI runner ----------------
 def main_cli():
