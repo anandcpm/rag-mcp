@@ -1,5 +1,7 @@
 import os
+import re
 import json
+import textwrap
 from typing import Dict, List, Tuple
 from pathlib import Path
 
@@ -27,12 +29,60 @@ _CHUNK_EMBEDS: np.ndarray | None = None  # shape: (N, d)
 
 # ---------------- Core utilities ----------------
 def _chunk_text(text: str, size: int = CHUNK_SIZE) -> List[str]:
-    """TODO: Split text into fixed-size chunks and return the list of chunks."""
-    raise NotImplementedError
+    """Split text into chunks of at most `size` characters.
+
+    Packs whole sentences together. Only a sentence longer than `size` is
+    split further, between words where possible.
+    """
+    sentences = re.split(r"(?<=[.!?])\s+", text.strip())
+    # textwrap also collapses whitespace, and hard-cuts a word longer than `size`.
+    pieces = [p for s in sentences for p in textwrap.wrap(s, size, break_on_hyphens=False)]
+
+    chunks: List[str] = []
+    for piece in pieces:
+        if chunks and len(chunks[-1]) + 1 + len(piece) <= size:
+            chunks[-1] += " " + piece
+        else:
+            chunks.append(piece)
+    return chunks
+
+def _split_entries(markdown: str) -> Tuple[str, List[Tuple[str, str]]]:
+    """Parse an FAQ file into (title, [(question, answer), ...]).
+
+    Handles both styles in the corpus: a "## Question" heading followed by a
+    paragraph, and "Q: ..." / "A: ..." lines.
+    """
+    title = ""
+    entries: List[Tuple[str, List[str]]] = []
+    for line in markdown.splitlines():
+        line = line.strip()
+        if not title and not entries and line.startswith("# "):
+            title = line[2:].strip()
+        elif m := re.match(r"(?:#{1,6}\s+|Q:\s*)(.+)", line):
+            entries.append((m.group(1), []))
+        elif line:
+            if not entries:
+                entries.append(("", []))  # text before the first question
+            entries[-1][1].append(re.sub(r"^A:\s*", "", line))
+    return title, [(question, " ".join(answer)) for question, answer in entries]
 
 def _load_and_chunk_faqs(faq_dir: str) -> Tuple[List[str], List[str]]:
-    """TODO: Load *.md files, chunk each, and return (chunks, matching_source_filenames)."""
-    raise NotImplementedError
+    """Load *.md files and return (chunks, matching_source_filenames).
+
+    Every chunk starts with its document title and question, so the second half
+    of a long answer can still be matched to what was asked. CHUNK_SIZE limits
+    the answer text; the header comes on top of it.
+    """
+    chunks: List[str] = []
+    sources: List[str] = []
+    for path in sorted(Path(faq_dir).glob("*.md")):  # sorted: same order every run
+        title, entries = _split_entries(path.read_text(encoding="utf-8"))
+        for question, answer in entries:
+            header = " | ".join(part for part in (title, question) if part)
+            for piece in _chunk_text(answer):
+                chunks.append(f"{header}\n{piece}".strip())
+                sources.append(path.name)
+    return chunks, sources
 
 def _embed_texts(texts: List[str]) -> np.ndarray:
     """TODO: Create embeddings for texts and return a (N, d) float32 numpy array."""
