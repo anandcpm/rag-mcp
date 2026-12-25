@@ -33,9 +33,10 @@ Three PRs in total, after the base commit.
 - **The server does not launch on a fresh install.** `mcp[cli]>=1.2.0` has no upper limit, so it installs a newer major version of the MCP SDK, which renamed the `FastMCP` class the starter imports. Phase 1 limits it to `<2`, the version the starter was written for, and leaves `mcp_server.py` unchanged.
 - The tool's structured output is nested under an extra `result` field and allows any key inside it, but R8 asks for exactly `answer` and `sources`. Fixed in phase 3.
 - `top_k` of 0 or 11 is silently replaced with 4, and the 1–10 range is missing from the input schema, so a client cannot know about it. Fixed in phase 3.
+- When OpenAI rejects a call, its raw error text is passed on to the MCP client. Phase 3 returns a short message and logs the details instead.
 - `ndarray | None` needs **Python 3.10+**; macOS ships 3.9. Documented in phase 3.
 - `ask_faq_core` returns `sources[:2]` in alphabetical order, which can drop the best match. Fixed in phase 2.
-- The starter's default `gpt-3.5-turbo` was shut down on 2026-10-23 according to [OpenAI's deprecations page](https://developers.openai.com/api/docs/deprecations). Phase 2 changes the default models.
+- The starter's default `gpt-3.5-turbo` was shut down on 2026-10-23 according to [OpenAI's deprecations page](https://developers.openai.com/api/docs/deprecations). Phase 2 moves the defaults to `gpt-6-luna` and `text-embedding-3-small`.
 
 ## Out of scope
 
