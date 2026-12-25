@@ -1,44 +1,9 @@
-"""Offline tests: a fake OpenAI client embeds by keyword and records the prompt."""
 import re
-from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
 
 import rag_core
-
-VOCAB = ["password", "reset", "sso", "enable", "pto", "notice", "equity", "vesting", "march"]
-
-
-def fake_embed(text):
-    found = re.findall(r"\w+", text.lower())
-    return [float(found.count(word)) for word in VOCAB] + [0.1]  # never a zero vector
-
-
-class FakeClient:
-    def __init__(self):
-        self.answer = "Use the reset link [faq_auth.md]."
-        self.embed_calls = []
-        self.prompts = []
-        self.embeddings = NS(create=self._embed)
-        self.chat = NS(completions=NS(create=self._chat))
-
-    def _embed(self, model, input):
-        self.embed_calls.append(input)
-        return NS(data=[NS(embedding=fake_embed(text)) for text in input])
-
-    def _chat(self, model, messages):
-        self.prompts.append(messages[-1]["content"])
-        return NS(choices=[NS(message=NS(content=self.answer))])
-
-
-@pytest.fixture
-def fake(monkeypatch):
-    client = FakeClient()
-    monkeypatch.setattr(rag_core, "client", client)
-    for name, empty in (("_CHUNKS", []), ("_SOURCES", []), ("_CHUNK_EMBEDS", None)):
-        monkeypatch.setattr(rag_core, name, empty)
-    return client
 
 
 def files_in(prompt):
