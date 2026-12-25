@@ -22,17 +22,17 @@ if not _API_KEY:
     raise RuntimeError("OPENAI_API_KEY is not set")
 client = OpenAI(api_key=_API_KEY)
 
-# The index: parallel lists plus one matrix row per chunk (filled by _preload)
+# Globals (preloaded on first use): one list entry and one matrix row per chunk
 _CHUNKS: List[str] = []
 _SOURCES: List[str] = []
 _CHUNK_EMBEDS: np.ndarray | None = None  # shape: (N, d), unit-length rows
 
 # ---------------- Core utilities ----------------
 def _chunk_text(text: str, size: int = CHUNK_SIZE) -> List[str]:
-    """Split text into chunks of at most `size` characters.
+    """Split text into fixed-size chunks and return the list of chunks.
 
-    Packs whole sentences together. Only a sentence longer than `size` is
-    split further, between words where possible.
+    `size` is a maximum: whole sentences are packed together, and only an
+    over-long sentence is split, between words where possible.
     """
     sentences = re.split(r"(?<=[.!?])\s+", text.strip())
     # textwrap also collapses whitespace, and hard-cuts a word longer than `size`.
@@ -67,11 +67,10 @@ def _split_entries(markdown: str) -> Tuple[str, List[Tuple[str, str]]]:
     return title, [(question, " ".join(answer)) for question, answer in entries]
 
 def _load_and_chunk_faqs(faq_dir: str) -> Tuple[List[str], List[str]]:
-    """Load *.md files and return (chunks, matching_source_filenames).
+    """Load *.md files, chunk each, and return (chunks, matching_source_filenames).
 
-    Every chunk starts with its document title and question, so the second half
-    of a long answer can still be matched to what was asked. CHUNK_SIZE limits
-    the answer text; the header comes on top of it.
+    Each chunk starts with its title and question (not counted in CHUNK_SIZE),
+    so every part of a long answer still names its topic.
     """
     chunks: List[str] = []
     sources: List[str] = []
@@ -85,13 +84,19 @@ def _load_and_chunk_faqs(faq_dir: str) -> Tuple[List[str], List[str]]:
     return chunks, sources
 
 def _embed_texts(texts: List[str]) -> np.ndarray:
-    """Embed texts in one request; return a (N, d) float32 array of unit-length rows."""
+    """Create embeddings for texts and return a (N, d) float32 numpy array.
+
+    Rows are unit length, so a dot product gives the cosine similarity.
+    """
     resp = client.embeddings.create(model=EMBED_MODEL, input=texts)
     vecs = np.array([item.embedding for item in resp.data], dtype=np.float32)
     return vecs / np.linalg.norm(vecs, axis=1, keepdims=True)
 
 def _embed_query(q: str) -> np.ndarray:
-    """Embed the query; return a (d,) float32 unit vector."""
+    """Create an embedding for the query and return a (d,) float32 vector.
+
+    Unit length, like the rows from _embed_texts.
+    """
     return _embed_texts([q])[0]
 
 def _retrieve(q_emb: np.ndarray, top_k: int) -> List[int]:
@@ -101,7 +106,7 @@ def _retrieve(q_emb: np.ndarray, top_k: int) -> List[int]:
     the next file is added. It is added, not swapped in, so meeting the citation
     rule never costs the model a more relevant chunk.
     """
-    sims = _CHUNK_EMBEDS @ q_emb  # cosine similarity, as all vectors are unit length
+    sims = _CHUNK_EMBEDS @ q_emb  # cosine if rows are normalized (they are, in _embed_texts)
     ranked = np.argsort(-sims, kind="stable").tolist()
     picked = ranked[:top_k]
     files = {_SOURCES[i] for i in picked}
@@ -120,7 +125,10 @@ SYSTEM_PROMPT = """Answer the question using only the FAQ excerpts in the contex
 - Answer in one to three sentences."""
 
 def _generate_answer(context: str, question: str) -> str:
-    """Ask the chat model to answer from the context only, citing filenames."""
+    """Call the chat model to answer using only context and cite filenames.
+
+    The rules are in SYSTEM_PROMPT; an empty reply raises an error.
+    """
     # No temperature: reasoning models such as the default one do not take it.
     resp = client.chat.completions.create(
         model=LLM_MODEL,
@@ -159,10 +167,9 @@ def ask_faq_core(question: str, top_k: int = TOP_K_DEFAULT) -> Dict[str, object]
 
 # ---------------- Module preload ----------------
 def _preload() -> None:
-    """Build the index: load and chunk the FAQs, embed them, assign the globals.
+    """Load and chunk FAQs, compute embeddings, L2-normalize rows, assign globals.
 
-    Runs on first use rather than at import, so importing this module (as the
-    tests do) makes no network calls.
+    Runs on first use, not at import, so tests stay offline.
     """
     global _CHUNKS, _SOURCES, _CHUNK_EMBEDS
     chunks, sources = _load_and_chunk_faqs(FAQ_DIR)
