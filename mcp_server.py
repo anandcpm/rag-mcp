@@ -1,6 +1,11 @@
 import os
 from typing import Dict
-from mcp.server.mcpserver import MCPServer
+
+try:
+    from mcp.server.mcpserver import MCPServer  # mcp 2.x
+except ModuleNotFoundError:
+    from mcp.server.fastmcp import FastMCP as MCPServer  # mcp 1.x name for the same class
+
 from rag_core import ask_faq_core
 
 # Fail fast on missing key so errors are crisp

@@ -32,7 +32,7 @@ Three PRs in total, after the base commit.
 
 With a fresh install (`mcp` 2.4.1, Python 3.12):
 
-- **The server does not launch.** `mcp[cli]>=1.2.0` installs 2.x, where `FastMCP` was renamed to `MCPServer`. Fixed in phase 1.
+- **The server does not launch.** `mcp[cli]>=1.2.0` installs 2.x, where `FastMCP` was renamed to `MCPServer`. Fixed in phase 1: the requirement stays as given, and the server imports whichever name the installed SDK has.
 - With that fixed, the tool's output schema allows any extra field, but R8 asks for none. Fixed in phase 3.
 - `top_k` of 0 or 11 is silently replaced with 4, and the 1–10 range is missing from the input schema, so a client cannot know about it. Fixed in phase 3.
 - A blank `question` returns only "Error executing tool ask_faq", with no reason the calling model could act on. Fixed in phase 3.
