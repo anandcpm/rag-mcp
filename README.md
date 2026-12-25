@@ -16,8 +16,8 @@ pip install -r requirements.txt
 export OPENAI_API_KEY=sk-...
 
 # Optional model overrides
-# export EMBED_MODEL=text-embedding-ada-002
-# export LLM_MODEL=gpt-3.5-turbo
+# export EMBED_MODEL=text-embedding-3-small
+# export LLM_MODEL=gpt-6-luna
 
 # Run a quick CLI smoke test
 python rag_core.py

@@ -6,15 +6,15 @@ from typing import Dict, List, Tuple
 from pathlib import Path
 
 import numpy as np
-from tqdm import tqdm
 from openai import OpenAI
 
 # --- Config ---
 FAQ_DIR = os.getenv("FAQ_DIR", str(Path(__file__).parent / "faqs"))
-EMBED_MODEL = os.getenv("EMBED_MODEL", "text-embedding-ada-002")
-LLM_MODEL = os.getenv("LLM_MODEL", "gpt-3.5-turbo")
+EMBED_MODEL = os.getenv("EMBED_MODEL", "text-embedding-3-small")
+LLM_MODEL = os.getenv("LLM_MODEL", "gpt-6-luna")
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "200"))
 TOP_K_DEFAULT = int(os.getenv("TOP_K_DEFAULT", "4"))
+MIN_SOURCES = 2  # cite at least this many distinct files when the corpus has them
 
 # Initialize the OpenAI client (fail fast if key missing)
 _API_KEY = os.getenv("OPENAI_API_KEY")
@@ -22,10 +22,10 @@ if not _API_KEY:
     raise RuntimeError("OPENAI_API_KEY is not set")
 client = OpenAI(api_key=_API_KEY)
 
-# Globals (preloaded at import)
+# The index: parallel lists plus one matrix row per chunk (filled by _preload)
 _CHUNKS: List[str] = []
 _SOURCES: List[str] = []
-_CHUNK_EMBEDS: np.ndarray | None = None  # shape: (N, d)
+_CHUNK_EMBEDS: np.ndarray | None = None  # shape: (N, d), unit-length rows
 
 # ---------------- Core utilities ----------------
 def _chunk_text(text: str, size: int = CHUNK_SIZE) -> List[str]:
@@ -85,16 +85,60 @@ def _load_and_chunk_faqs(faq_dir: str) -> Tuple[List[str], List[str]]:
     return chunks, sources
 
 def _embed_texts(texts: List[str]) -> np.ndarray:
-    """TODO: Create embeddings for texts and return a (N, d) float32 numpy array."""
-    raise NotImplementedError
+    """Embed texts in one request; return a (N, d) float32 array of unit-length rows."""
+    resp = client.embeddings.create(model=EMBED_MODEL, input=texts)
+    vecs = np.array([item.embedding for item in resp.data], dtype=np.float32)
+    return vecs / np.linalg.norm(vecs, axis=1, keepdims=True)
 
 def _embed_query(q: str) -> np.ndarray:
-    """TODO: Create an embedding for the query and return a (d,) float32 vector."""
-    raise NotImplementedError
+    """Embed the query; return a (d,) float32 unit vector."""
+    return _embed_texts([q])[0]
+
+def _retrieve(q_emb: np.ndarray, top_k: int) -> List[int]:
+    """Return chunk indices, best match first: the top_k, plus source backfill.
+
+    If the top_k chunks cover fewer than MIN_SOURCES files, the best chunk from
+    the next file is added. It is added, not swapped in, so meeting the citation
+    rule never costs the model a more relevant chunk.
+    """
+    sims = _CHUNK_EMBEDS @ q_emb  # cosine similarity, as all vectors are unit length
+    ranked = np.argsort(-sims, kind="stable").tolist()
+    picked = ranked[:top_k]
+    files = {_SOURCES[i] for i in picked}
+    for i in ranked[top_k:]:
+        if len(files) >= MIN_SOURCES:
+            break
+        if _SOURCES[i] not in files:
+            picked.append(i)
+            files.add(_SOURCES[i])
+    return picked
+
+SYSTEM_PROMPT = """Answer the question using only the FAQ excerpts in the context.
+- Cite the file each fact comes from in square brackets, e.g. [faq_example.md].
+- Cite every excerpt you use, and none that you do not use.
+- If the excerpts do not contain the answer, say "I don't know based on the FAQs." and cite nothing.
+- Answer in one to three sentences."""
 
 def _generate_answer(context: str, question: str) -> str:
-    """TODO: Call the chat model to answer using only context and cite filenames."""
-    raise NotImplementedError
+    """Ask the chat model to answer from the context only, citing filenames."""
+    # No temperature: reasoning models such as the default one do not take it.
+    resp = client.chat.completions.create(
+        model=LLM_MODEL,
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": f"Context:\n{context}\n\nQuestion: {question}"},
+        ],
+    )
+    answer = (resp.choices[0].message.content or "").strip()
+    if not answer:
+        raise RuntimeError("The chat model returned an empty answer")
+    return answer
+
+def _pick_sources(answer: str, retrieved: List[str]) -> List[str]:
+    """Return the files the answer cites, topped up to MIN_SOURCES with the next best."""
+    cited = [name for name in retrieved if name in answer]
+    others = [name for name in retrieved if name not in cited]
+    return cited + others[:max(0, MIN_SOURCES - len(cited))]
 
 # ---------------- Public API ----------------
 def ask_faq_core(question: str, top_k: int = TOP_K_DEFAULT) -> Dict[str, object]:
@@ -104,33 +148,29 @@ def ask_faq_core(question: str, top_k: int = TOP_K_DEFAULT) -> Dict[str, object]
     if top_k <= 0:
         top_k = TOP_K_DEFAULT
 
-    # If not yet implemented, return a safe placeholder so wrappers run.
-    if _CHUNK_EMBEDS is None or len(_CHUNKS) == 0:
-        return {
-            "answer": "Placeholder: implement retrieval + grounded generation with citations.",
-            "sources": ["faq_auth.md", "faq_employee.md"],
-        }
+    if _CHUNK_EMBEDS is None:
+        _preload()
 
-    q_emb = _embed_query(q)
-
-    sims = _CHUNK_EMBEDS @ q_emb  # cosine if rows are normalized
-    top_idx = np.argsort(sims)[-top_k:][::-1]
-    top_files = [_SOURCES[i] for i in top_idx]
-    context_parts = [f"From {_SOURCES[i]}:\n{_CHUNKS[i]}" for i in top_idx]
-    context = "\n\n".join(context_parts)
-
+    top_idx = _retrieve(_embed_query(q), top_k)
+    context = "\n\n".join(f"From {_SOURCES[i]}:\n{_CHUNKS[i]}" for i in top_idx)
     answer = _generate_answer(context, q)
-    distinct_sources = sorted(list({f for f in top_files}))
-    sources_out = distinct_sources[:2] if len(distinct_sources) >= 2 else distinct_sources
-    return {"answer": answer, "sources": sources_out}
+    retrieved = list(dict.fromkeys(_SOURCES[i] for i in top_idx))  # distinct, best first
+    return {"answer": answer, "sources": _pick_sources(answer, retrieved)}
 
 # ---------------- Module preload ----------------
 def _preload() -> None:
-    """TODO: Load and chunk FAQs, compute embeddings, L2-normalize rows, assign globals."""
-    raise NotImplementedError
+    """Build the index: load and chunk the FAQs, embed them, assign the globals.
 
-# Run preload at import time (enable after implementation)
-# _preload()
+    Runs on first use rather than at import, so importing this module (as the
+    tests do) makes no network calls.
+    """
+    global _CHUNKS, _SOURCES, _CHUNK_EMBEDS
+    chunks, sources = _load_and_chunk_faqs(FAQ_DIR)
+    if not chunks:
+        raise RuntimeError(f"No FAQ content found in {FAQ_DIR}")
+    embeds = _embed_texts(chunks)
+    _CHUNKS, _SOURCES = chunks, sources
+    _CHUNK_EMBEDS = embeds  # last, because it marks the index as ready
 
 # ---------------- Optional CLI runner ----------------
 def main_cli():
