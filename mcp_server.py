@@ -3,6 +3,7 @@ import os
 from typing import Annotated, List
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 import rag_core
@@ -27,7 +28,7 @@ class FaqAnswer(BaseModel):
     sources: List[str]
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))  # clients may ask for approval otherwise
 def ask_faq(
     question: str,
     top_k: Annotated[int, Field(ge=1, le=10, description="How many FAQ chunks to retrieve")] = rag_core.TOP_K_DEFAULT,

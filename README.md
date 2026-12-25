@@ -30,7 +30,7 @@ Tests: `pip install -r requirements-dev.txt && pytest`.
 
 ## Connect an MCP client
 
-The client starts the server itself. For Cursor, add this to `~/.cursor/mcp.json`; many other clients use the same format.
+The client starts the server itself. For Cursor (renamed Grok Build in recent versions), save this as `.cursor/mcp.json` in the folder you open, or as `~/.cursor/mcp.json` for all projects:
 
 ```json
 {
@@ -38,13 +38,17 @@ The client starts the server itself. For Cursor, add this to `~/.cursor/mcp.json
     "faq-rag": {
       "command": "/absolute/path/to/rag-mcp/.venv/bin/python",
       "args": ["/absolute/path/to/rag-mcp/mcp_server.py"],
-      "env": { "OPENAI_API_KEY": "sk-..." }
+      "envFile": "/absolute/path/to/rag-mcp/.env"
     }
   }
 }
 ```
 
-Use the Python inside `.venv`, because the client does not activate the environment. This file holds your key, so keep it out of Git. If the server does not start, the reason is in the client's MCP log.
+Then turn on `faq-rag` under **Customize > Manage > MCPs**; new servers start disabled. To try it, start a chat in that project with "Use the ask_faq tool: how do I reset my password?"
+
+- Use the Python inside `.venv`, because the client does not activate the environment.
+- `envFile` keeps the key in `.env`. For a client without that setting, use `"env": { "OPENAI_API_KEY": "sk-..." }` instead, and keep the config file out of Git.
+- If the server does not start, the reason is in the client's MCP log.
 
 ## The tool
 

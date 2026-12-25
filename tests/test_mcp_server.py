@@ -26,6 +26,7 @@ def call(**arguments):
 def test_ask_faq_is_the_only_tool_and_its_schemas_match_the_brief(fake):
     [tool] = in_session(lambda session: session.list_tools()).tools
     assert tool.name == "ask_faq"
+    assert tool.annotations.readOnlyHint is True
     assert tool.inputSchema["required"] == ["question"]
     top_k = tool.inputSchema["properties"]["top_k"]
     assert (top_k["default"], top_k["minimum"], top_k["maximum"]) == (4, 1, 10)
