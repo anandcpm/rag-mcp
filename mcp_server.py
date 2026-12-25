@@ -1,13 +1,13 @@
 import os
 from typing import Dict
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from rag_core import ask_faq_core
 
 # Fail fast on missing key so errors are crisp
 if not os.getenv("OPENAI_API_KEY"):
     raise RuntimeError("OPENAI_API_KEY is not set")
 
-mcp = FastMCP("faq-rag")
+mcp = MCPServer("faq-rag")
 
 @mcp.tool()
 def ask_faq(question: str, top_k: int = 4) -> Dict[str, object]:
