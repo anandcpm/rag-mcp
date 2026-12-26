@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>FAQ tool walkthrough</title>
+<meta name="claude:search" content="Interactive architecture and data flow walkthrough of a small FAQ question-answering tool built with RAG and MCP. Pick a question, step through launch and each stage of a call on a live diagram, and see the business outcome beside the technical detail. Includes a search explorer with a top_k slider, failure cases and design trade-offs. White page with ultramarine accents; an explainer or system diagram demo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#eeeef4);--mute:light-dark(#575761,#a9abbd);--line:light-dark(#c9cad3,#3a3d52);--soft:light-dark(#f0f1f5,#181a29);--blue:light-dark(#1d2bd8,#98a3ff);--on:light-dark(#fff,#0d0e18);--tint:light-dark(#e6e8ff,#20254d);--bad:light-dark(#b3261e,#ff9a90)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.6vw,50px);max-width:19em}h2{font-size:clamp(26px,3vw,36px)}h3{font-size:23px;line-height:1.2}
+p{margin:0;max-width:68ch}code,pre{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}code{overflow-wrap:anywhere}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1240px;margin:auto;display:grid;gap:24px}
+.lead{font-size:18px;color:var(--mute);margin-top:14px}
+@media(min-width:660px){.one{max-width:none;white-space:nowrap;font-size:min(18px,1.9vw)}}
+.soft{background:var(--soft)}.blue{background:light-dark(#1d2bd8,#161d6e);color:#fff}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:8px 14px;cursor:pointer;text-align:left}
+button:hover{border-color:var(--blue)}:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button[aria-pressed=true],.go{background:var(--blue);border-color:var(--blue);color:var(--on)}button:disabled{opacity:.4;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.lab{font-weight:600;display:block;margin-bottom:8px}
+.stage{display:grid;gap:28px}
+@media(min-width:820px){.stage{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}}
+/* diagram */
+.map{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.node{grid-column:1/-1;display:block;border:1.5px solid var(--line);border-radius:8px;padding:11px 14px;background:var(--bg);width:100%}
+.node b{display:block;font-weight:600}.node small{font-size:14px;color:var(--mute);display:block;line-height:1.4}
+.node.half{grid-column:auto}.node.half.l{margin-right:6px;width:auto}.node.half.r{margin-left:6px;width:auto}
+.node.on{border-color:var(--blue);background:var(--tint);box-shadow:0 0 0 1.5px var(--blue)}.node.err{border-color:var(--bad);box-shadow:0 0 0 1.5px var(--bad)}
+.link{grid-column:1/-1;height:46px;position:relative;font-size:13px;color:var(--mute)}.link.half{grid-column:auto}
+.link i{position:absolute;left:24px;top:0;bottom:0;width:2px;background:var(--line)}
+.link i::after{content:"";position:absolute;left:-4px;border:5px solid transparent}
+.link i.dn::after{bottom:0;border-top:8px solid var(--line);border-bottom:0}.link i.up::after{top:0;border-bottom:8px solid var(--line);border-top:0}
+.link span{position:absolute;left:40px;top:50%;transform:translateY(-50%);line-height:1.25}
+.link.on{color:var(--blue);font-weight:600}.link.on i{background:var(--blue)}.link.on i.dn::after{border-top-color:var(--blue)}.link.on i.up::after{border-bottom-color:var(--blue)}
+.link u{display:none;position:absolute;left:19px;width:12px;height:12px;border-radius:50%;background:var(--blue)}
+.link.on u{display:block;animation:dn 1.3s ease-in-out infinite}.link.on.rev u{animation-direction:reverse}
+@keyframes dn{from{top:0}to{top:34px}}
+.parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.parts span{border:1px solid var(--line);border-radius:5px;padding:5px 8px;font-size:13px;line-height:1.3;background:var(--bg)}.parts .on{background:var(--blue);color:var(--on);border-color:var(--blue)}
+/* panel */
+.panel{display:grid;gap:18px;align-content:start}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.nav output{margin-left:auto;color:var(--mute);font-size:14px}
+.dots{display:flex;gap:4px}.dots button{flex:1;min-height:44px;padding:0;border:0;background:none;position:relative}.dots button::after{content:"";position:absolute;inset:19px 0;border-radius:3px;background:var(--line)}.dots .past::after{background:var(--blue);opacity:.45}.dots [aria-current]::after{background:var(--blue);inset:17px 0}
+.two{display:grid;gap:16px}@media(min-width:560px){.two{grid-template-columns:1fr 1fr}}
+.two b{display:block;color:var(--blue);margin-bottom:3px}
+.data{background:var(--soft);border-radius:8px;padding:14px 16px}.data>b{display:block;font-size:14px;margin-bottom:8px}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 42px;gap:2px 10px;font-size:14px;padding:5px 0;line-height:1.3}
+.bar em{font-style:normal;color:var(--mute)}.bar strong{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.bar div{grid-column:1/-1;height:8px;background:light-dark(#dcdde5,#2c2f44);border-radius:2px}.bar div i{display:block;height:100%;background:light-dark(#8f919e,#6d7189);border-radius:2px}
+.bar.hit div i{background:var(--blue)}.bar.fill div i{background:repeating-linear-gradient(45deg,var(--blue) 0 4px,transparent 4px 7px)}
+.tag{font-size:13px;color:var(--blue);font-weight:600}
+.err{color:var(--bad)}
+.try{display:grid;gap:28px}@media(min-width:820px){.try{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:8px 10px;font-size:16px}
+input[type=range]{width:100%;height:44px;accent-color:var(--blue);margin:0}
+.outs{display:grid;border-top:1px solid rgb(255 255 255/.4)}
+.outs article{display:grid;gap:8px 28px;padding:20px 0;border-bottom:1px solid rgb(255 255 255/.4)}
+@media(min-width:760px){.outs article{grid-template-columns:4fr 5fr 5fr}}.outs p b{display:block;font-size:14px;opacity:.85}
+.cost{display:grid;gap:24px 40px}@media(min-width:700px){.cost{grid-template-columns:1fr 1fr}}.cost h3{margin-bottom:6px}
+.note{font-size:14px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){.link.on u{animation:none;top:17px}}
+</style></head><body>
+<header class="band" style="padding-bottom:8px"><div class="in"><div>
+<h1>SE Tech Exercise: RAG + MCP</h1>
+<p class="lead one">MCP tool, <code>ask_faq</code>, finds the right FAQ passage, answers only from it, and names its source.</p>
+</div></div></header>
+
+<main>
+<section class="band" style="padding-top:20px"><div class="in">
+<div><span class="lab" id="cl">Pick a scenario and follow it through the system.</span><div class="row" id="cases" role="group" aria-labelledby="cl"></div></div>
+<div class="stage">
+ <div class="map" id="map" aria-label="Architecture: an MCP client calls the server wrapper, which calls the RAG core, which reads FAQ files and calls OpenAI">
+  <button class="node" id="n-client"><b>AI assistant (MCP client)</b><small>For example Cursor. It decides when to call the tool.</small></button>
+  <div class="link" id="l-cw"><i class="dn"></i><u></u><span></span></div>
+  <button class="node" id="n-wrap"><b>Front door: <code>mcp_server.py</code></b><small>Checks the request, shapes the reply, hides internal errors</small></button>
+  <div class="link" id="l-wc"><i class="dn"></i><u></u><span></span></div>
+  <button class="node" id="n-core"><b>Answer engine: <code>rag_core.py</code></b><small>6 passages held in memory, no database</small><span class="parts"><span id="p-find">Find passages</span><span id="p-write">Write answer</span><span id="p-cite">Pick sources</span></span></button>
+  <div class="link half" id="l-cf"><i class="up"></i><u></u><span></span></div>
+  <div class="link half" id="l-co"><i class="dn"></i><u></u><span></span></div>
+  <button class="node half l" id="n-faqs"><b>FAQ files</b><small>3 markdown files</small></button>
+  <button class="node half r" id="n-ai"><b>OpenAI</b><small>Embeddings and chat</small></button>
+ </div>
+ <div class="panel">
+  <div class="nav"><button id="prev">Back</button><button id="next" class="go">Next step</button><button id="play">Play</button><output id="count"></output></div>
+  <div class="dots" id="dots"></div>
+  <div aria-live="polite" class="panel"><h3 id="title"></h3>
+  <div class="two"><p><b>Why it matters</b><span id="biz"></span></p><p><b>How it works</b><span id="tech"></span></p></div>
+  <div class="data"><b id="dl"></b><div id="data"></div></div></div>
+ </div>
+</div>
+<p class="note">Scores, answers and timings were recorded from the real tool on 26 December 2026. Select any box in the diagram to jump to a step that uses it.</p>
+</div></section>
+
+<section class="band soft"><div class="in">
+<div><h2>Try the search yourself</h2><p class="lead">The setting <code>top_k</code> controls how many passages the model gets to read. If they all come from one file, the tool adds the best passage from another, so two sources are always available.</p></div>
+<div class="try"><div class="panel">
+<div><label class="lab" for="tq">Question</label><select id="tq"></select></div>
+<div><label class="lab" for="tk">Passages to retrieve: <span id="tkv">4</span></label><input type="range" id="tk" min="1" max="10" value="4"></div>
+<p id="say" aria-live="polite"></p></div>
+<div id="bars"></div></div>
+</div></section>
+
+<section class="band blue"><div class="in"><h2>What each design choice buys the business</h2><div class="outs" id="outs"></div></div></section>
+
+<section class="band"><div class="in"><h2>What it costs, and what comes next</h2><div class="cost">
+<div><h3>It depends on OpenAI</h3><p>The tool can't start or answer while OpenAI is unreachable. Each call waits up to 20 seconds and retries twice, then fails with a clear message.</p></div>
+<div><h3>A listed source may not be the proof</h3><p>The tool always returns two files when it can. The citation inside the answer shows which one actually supports it.</p></div>
+<div><h3>It is sized for a small FAQ set</h3><p>Six passages fit in memory and are searched in full. Thousands of documents would call for a stored index, so they aren't re-embedded at every launch.</p></div>
+<div><h3>It runs on one person's machine</h3><p>Each assistant starts its own copy. Sharing it across a team means serving it over HTTP with sign-in.</p></div>
+</div>
+<p><strong>First step before scaling:</strong> a larger set of test questions, run on every change, so accuracy is measured and not assumed.</p>
+</div></section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const C=[['faq_auth.md','Reset my password'],['faq_employee.md','PTO policy, part 1'],['faq_employee.md','PTO policy, part 2'],['faq_employee.md','Equity vesting, part 1'],['faq_employee.md','Equity vesting, part 2'],['faq_sso.md','Enable SSO']];
+const R=[
+{n:'Reset a password',q:'How do I reset my password?',s:[.67,.11,.14,.11,.13,.35],a:'Use the reset link on the login page. [faq_auth.md]',f:['faq_auth.md','faq_sso.md'],t:[.47,1.10],w:'The answer cites only faq_auth.md. faq_sso.md is the next best match, added to reach two sources.'},
+{n:'Work out vested equity',q:'How much of my equity is vested after 3 years?',s:[.14,.26,.27,.62,.59,.15],a:'After 3 years, 55% of your equity is vested: 10% after year 1 plus 22.5% for each of years 2 and 3. [faq_employee.md]',f:['faq_employee.md','faq_sso.md'],t:[.18,.92],w:'The answer cites only faq_employee.md. faq_sso.md is added to reach two sources; it does not support the 55%.'},
+{n:'Two topics at once',q:'How do I reset my password and turn on SSO?',s:[.56,.14,.18,.18,.18,.68],a:'Use the reset link on the login page to reset your password. [faq_auth.md] Contact your admin to enable SSO for your account. [faq_sso.md]',f:['faq_sso.md','faq_auth.md'],t:[.19,.98],w:'Both files are cited in the answer, so nothing needs adding.'},
+{n:'Not in the FAQs',q:'What is the dress code?',s:[.14,.22,.26,.20,.22,.16],a:"I don't know based on the FAQs.",f:['faq_employee.md','faq_sso.md'],t:[.17,2.47],w:'Nothing is cited in the answer. The two closest files are still listed, because the brief asks for two when available.'}];
+// Same rule as _retrieve in rag_core.py. Ties at two decimals are ordered to match the recorded run.
+const order={3:[2,1,4,3,5,0],2:[5,0,4,3,2,1]};
+const rank=(r,i)=>order[i]||r.s.map((_,j)=>j).sort((a,b)=>r.s[b]-r.s[a]);
+const pick=(i,k)=>{const o=rank(R[i],i),top=o.slice(0,k);let add=null;if(new Set(top.map(j=>C[j][0])).size<2)add=o.slice(k).find(j=>C[j][0]!==C[top[0]][0])??null;return{o,top,add}};
+const bars=(i,k)=>{const p=pick(i,k);return p.o.map(j=>{const hit=p.top.includes(j),fill=j===p.add;return `<div class="bar ${hit?'hit':fill?'fill':''}"><span>${C[j][1]} <em>${C[j][0]}</em>${fill?' <span class="tag">added as second file</span>':hit?'':' <em>(not sent)</em>'}</span><strong>${R[i].s[j].toFixed(2)}</strong><div><i style="width:${R[i].s[j]*100}%"></i></div></div>`}).join('')};
+const pre=o=>`<pre>${esc(typeof o==='string'?o:JSON.stringify(o,null,2))}</pre>`;
+const S=(t,b,h,on,links,dl,d,x={})=>({t,b,h,on,links,dl,d,...x});
+const launch=[
+S('The assistant starts the tool','There is no service to host and no network port to secure. The tool starts when the assistant needs it.','The client runs <code>mcp_server.py</code> as a child process and talks to it over stdin and stdout.',['client','wrap'],{cw:['starts the process',0]},'Client configuration',pre({command:'/path/to/.venv/bin/python',args:['/path/to/mcp_server.py'],envFile:'/path/to/.env'})),
+S('It stops early if the key is missing','Setup mistakes show up at launch, not in front of someone asking a question.','The key comes from an environment variable. Without one the process exits before accepting any request.',['wrap'],{},'If the key is missing',pre('RuntimeError: OPENAI_API_KEY is not set')),
+S('FAQ files become searchable passages','The business keeps editing plain text files. Changes are picked up at the next launch.','Files are split by question, then by whole sentences, up to 200 characters of answer. Each passage repeats its question so it keeps its meaning.',['faqs','core'],{cf:['read once at launch',1]},'6 passages from 3 files',C.map(c=>`<div>${c[1]} <span class="note">${c[0]}</span></div>`).join('')),
+S('Each passage gets a meaning fingerprint','People can use their own words. “I forgot my credentials” still finds the password answer.','One request turns all 6 passages into vectors of 1,536 numbers. They stay in memory, scaled to length 1 for fast comparison.',['core','ai'],{co:['6 passages out, vectors back',0]},'Server log',pre('indexed 6 chunks from 3 files')),
+S('The assistant discovers one tool','Any assistant that supports MCP can use it without custom integration work.','The client lists the tools and gets the input and output rules, plus a hint that the tool only reads.',['wrap','client'],{cw:['tool list and rules',1]},'What the assistant sees',pre({name:'ask_faq',input:{question:'text, required',top_k:'1 to 10, default 4'},output:['answer','sources'],readOnlyHint:true}))];
+const call=(q,k)=>S('The assistant calls the tool','People stay in the tool they already use. They don’t need to search a separate FAQ site.','The assistant’s own model reads the tool description and sends a structured <code>tools/call</code> request.',['client','wrap'],{cw:['question',0]},'Request',pre(k?{question:q,top_k:k}:{question:q}));
+const ok=S('The front door checks the request','Bad requests are caught before they cost anything.','The question can’t be blank and <code>top_k</code> must be 1 to 10. The limits are published, so callers can see them.',['wrap','core'],{wc:['checked question',0]},'Check result',pre('question: present\ntop_k: 4 (default)'));
+const ask=i=>{const r=R[i];return[call(r.q),ok,
+S('The question gets a fingerprint too','Matching works on meaning, not only on keywords.','The question goes through the same embedding model, so it can be compared with the stored passages.',['core','ai'],{co:['question out, vector back',0]},'Time taken',`<p>${r.t[0].toFixed(2)} seconds</p>`),
+S('It finds the closest passages',i===3?'Every score is low here, a sign that the FAQs don’t cover this question.':'The model reads only relevant text, which keeps answers on topic and calls small.','Cosine similarity scores every passage. The top 4 are sent, plus one from a second file if they all share one.',['core'],{},'Similarity to the question (1 is identical)',bars(i,4),{part:'find'}),
+S(i===3?'It admits it doesn’t know':'It writes an answer from those passages',i===3?'A clear “I don’t know” is safer than a confident invention about company policy.':'The answer reflects your policy, not the model’s general knowledge.','The prompt says to use only the excerpts, cite the file for each fact, and say so when the answer isn’t there.',['core','ai'],{co:['passages out, answer back',0]},`Answer, written in ${r.t[1].toFixed(2)} seconds`,`<p>${esc(r.a)}</p>`,{part:'write'}),
+S('It picks the sources to show','A reader can check the answer against the original file.','Files cited in the answer come first. The list is topped up to two when the FAQs allow it.',['core'],{},'Sources',`<p>${r.f.map(f=>`<code>${f}</code>`).join(', ')}</p><p class="note">${r.w}</p>`,{part:'cite'}),
+S('The assistant shows the answer','Enterprise knowledge becomes accessible, actionable, and verifiable - without leaving the AI assistant.','RAG provides the grounded intelligence. MCP provides the standardized interface. Paired with an LLM, they deliver a structured, source-backed response with operational observability.',['core','wrap','client'],{wc:['result',1],cw:['answer and sources',1]},'Response',pre({answer:r.a,sources:r.f}))]};
+const cases=[{n:'Starting up',st:launch},...R.map((r,i)=>({n:r.n,st:ask(i)})),
+{n:'Invalid request',st:[call('What is the PTO policy?',11),
+S('The front door rejects it','No money is spent on a request that can’t be right.','<code>top_k</code> is 11, above the limit of 10. The answer engine and OpenAI are never called.',['wrap'],{},'Check result',pre('top_k: 11 is above the maximum of 10'),{err:1}),
+S('The assistant learns what to fix','The assistant can correct itself and retry, so the person may never notice.','The error names the field and the limit. The starter code silently used 4 instead, which hid the mistake.',['wrap','client'],{cw:['error naming the field',1]},'Error text (shortened)',pre('Error executing tool ask_faq: 1 validation error\ntop_k\n  Input should be less than or equal to 10'),{err:1})]},
+{n:'OpenAI is down',st:[call(R[0].q),ok,
+S('The outside call fails','A stalled supplier can’t leave people waiting forever.','Each attempt times out after 20 seconds, with two retries.',['core','ai'],{co:['no reply',0]},'Limits',pre('timeout: 20 seconds per attempt\nretries: 2'),{err:1}),
+S('The details stay in the server log','Raw supplier errors can contain account details, so users never see them.','The full error goes to the log for the engineer. The assistant gets one plain sentence.',['wrap','client'],{cw:['short error',1]},'Error text',pre('Error executing tool ask_faq: the FAQ service could not answer; see the server log'),{err:1})]}];
+let c=2,s=3,timer=null;
+const names={cw:'request and reply',wc:'question and result',cf:'read once at launch',co:'model calls'};
+const stop=()=>{clearInterval(timer);timer=null;$('play').textContent='Play'};
+const draw=()=>{const L=cases[c].st,x=L[s];
+$('cases').innerHTML=cases.map((k,i)=>`<button data-i="${i}" aria-pressed="${i===c}">${k.n}</button>`).join('');
+$('dots').innerHTML=L.map((k,i)=>`<button data-i="${i}" aria-label="Step ${i+1}: ${k.t}" class="${i<s?'past':''}" ${i===s?'aria-current="step"':''}></button>`).join('');
+$('count').textContent=`Step ${s+1} of ${L.length}`;$('prev').disabled=!s;$('next').disabled=s===L.length-1;
+$('title').textContent=x.t;$('biz').textContent=x.b;$('tech').innerHTML=x.h;$('dl').textContent=x.dl;$('data').innerHTML=x.d;
+for(const n of['client','wrap','core','faqs','ai']){const e=$('n-'+n);e.classList.toggle('on',x.on.includes(n));e.classList.toggle('err',!!x.err&&x.on[0]===n)}
+for(const l in names){const e=$('l-'+l),v=x.links[l];e.classList.toggle('on',!!v);e.classList.toggle('rev',!!v&&!!v[1]);e.querySelector('span').textContent=v?v[0]:names[l];if(l!=='cf')e.querySelector('i').className=v&&v[1]?'up':'dn'}
+for(const p of['find','write','cite'])$('p-'+p).classList.toggle('on',x.part===p)};
+const re=(box,fn)=>$(box).addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;stop();fn(+b.dataset.i);draw();$(box).querySelector(`[data-i="${b.dataset.i}"]`).focus()});
+re('cases',i=>{c=i;s=0});re('dots',i=>{s=i});
+$('prev').onclick=()=>{stop();if(s)s--;draw()};$('next').onclick=()=>{stop();if(s<cases[c].st.length-1)s++;draw()};
+$('play').onclick=()=>{if(timer)return stop();if(s===cases[c].st.length-1)s=0;draw();$('play').textContent='Pause';timer=setInterval(()=>{if(s>=cases[c].st.length-1)return stop();s++;draw();if(s===cases[c].st.length-1)stop()},4500)};
+$('map').addEventListener('click',e=>{const b=e.target.closest('.node');if(!b)return;stop();const n=b.id.slice(2);let i=cases[c].st.findIndex((x,j)=>j>s&&x.on.includes(n));if(i<0)i=cases[c].st.findIndex(x=>x.on.includes(n));if(i<0){c=0;i=launch.findIndex(x=>x.on.includes(n))}s=i;draw()});
+$('tq').innerHTML=R.map((r,i)=>`<option value="${i}">${esc(r.q)}</option>`).join('');$('tq').value=1;
+const search=()=>{const i=+$('tq').value,k=+$('tk').value,p=pick(i,k);$('tkv').textContent=k;$('bars').innerHTML=bars(i,k);
+const n=p.top.length;$('say').textContent=p.add!==null?`The top ${n===1?'passage comes':n+' passages all come'} from ${C[p.top[0]][0]}, so the best passage from ${C[p.add][0]} is added. The model reads ${n+1}.`:n<k?`There are only 6 passages, so the model reads all of them.`:`The top ${n} passages already cover at least two files, so nothing is added.`};
+$('tq').oninput=$('tk').oninput=search;
+$('outs').innerHTML=[
+['Answers people can trust','The model may use only the retrieved FAQ text, must cite it, and must say when it doesn’t know.','All ten live questions were answered correctly, including three the FAQs don’t cover.'],
+['Works where people already are','The tool uses MCP, a common standard, so the answer engine doesn’t depend on one assistant.','Cursor started the server, called the tool and showed the right equity answer.'],
+['Little to run or secure','No database, no web server, no open port. The key stays in a file that Git ignores.','Two Python files, starting in about a second.'],
+['Problems surface early and safely','Launch checks, published limits, timeouts and short error messages.','37 automated tests cover this and run without calling OpenAI.']
+].map(o=>`<article><h3>${o[0]}</h3><p><b>Design choice</b>${o[1]}</p><p><b>Evidence so far</b>${o[2]}</p></article>`).join('');
+draw();search();
+}
+</script></body></html>
