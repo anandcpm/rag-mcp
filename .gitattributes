@@ -1,0 +1,7 @@
+# Count application logic in GitHub language statistics.
+*.py linguist-detectable=true
+# The RAG core and MCP server are the key source files.
+rag_core.py linguist-language=Python linguist-generated=false linguist-vendored=false
+mcp_server.py linguist-language=Python linguist-generated=false linguist-vendored=false
+# The walkthrough page is documentation, not application code.
+*.html linguist-detectable=false
