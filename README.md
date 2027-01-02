@@ -158,17 +158,17 @@ These are the expected results when the tool is called directly. Each question s
 
 The first four requests omit `top_k`. The last explicitly sets `top_k` to 1. When the selected passages cover only one file, retrieval adds the best passage from another file.
 
-### Tool contract checks
+### Edge case tests
 
-Each invalid call below returns a tool error that contains the indicated message.
+These check that the tool rejects bad input with a clear message. You don't type the JSON: you ask in plain English, and the MCP client sends the arguments to the tool as JSON. Cursor may correct a bad value before sending it, so you might not see every error there.
 
-| Arguments | Expected message |
-|---|---|
-| `{"question": "   "}` | `` `question` is required `` |
-| `{}` | `question`: `Field required` |
-| `{"question": "What is the PTO policy?", "top_k": 11}` | `top_k`: `Input should be less than or equal to 10` |
-| `{"question": "What is the PTO policy?", "top_k": 0}` | `top_k`: `Input should be greater than or equal to 1` |
-| `{"question": "What is the PTO policy?", "top_k": "abc"}` | `top_k`: `Input should be a valid integer` |
+| Test | Arguments the tool receives | Expected error message |
+|---|---|---|
+| Blank question | `{"question": "   "}` | `` `question` is required `` |
+| Missing question | `{}` | `question`: `Field required` |
+| `top_k` above the limit | `{"question": "What is the PTO policy?", "top_k": 11}` | `top_k`: `Input should be less than or equal to 10` |
+| `top_k` below the minimum | `{"question": "What is the PTO policy?", "top_k": 0}` | `top_k`: `Input should be greater than or equal to 1` |
+| `top_k` not a number | `{"question": "What is the PTO policy?", "top_k": "abc"}` | `top_k`: `Input should be a valid integer` |
 
 ## Scaling this up
 
