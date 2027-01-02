@@ -87,6 +87,8 @@ a{color:var(--blue);text-underline-offset:4px}
 .guide{border-top:1px solid var(--line)}
 .guide .in{gap:18px}
 .guide h3{font-size:20px;margin-top:12px}
+.guide h4{font-size:17px;margin:6px 0 0}
+.guide blockquote{margin:0;padding:10px 18px;border-left:3px solid var(--line)}
 .guide p,.guide li{max-width:82ch}
 .guide ul,.guide ol{margin:0;padding-left:24px}
 .guide li+li{margin-top:10px}
@@ -168,9 +170,24 @@ cat &gt; .cursor/mcp.json &lt;&lt;EOF_CONFIG
 }
 EOF_CONFIG</code></pre>
 <p>The file contains your key. Git ignores <code>.cursor/</code>, so it isn't committed. Other MCP clients need the same <code>command</code>, <code>args</code> and <code>env</code>.</p>
-<h3>5. Test the tool</h3>
-<p><strong>Recommended · Cursor</strong> — Open the <code>rag-mcp</code> folder in Cursor and turn on <code>faq-rag</code> in the MCP settings. It should list one tool, <code>ask_faq</code>. In a new chat, start each question with “Use the ask_faq tool:” so Cursor calls the tool instead of reading the FAQ files directly.</p>
-<p>Here are a few examples.</p>
+<h3>5. Test with MCP Client (Cursor)</h3>
+<p>Once the project-specific MCP configuration is created, follow these steps:</p>
+<ol>
+<li>Open Cursor.</li>
+<li>Select <strong>File → Open Folder</strong> and choose the local <code>rag-mcp</code> repository.</li>
+<li>Select <strong>Customize</strong> from the left sidebar, then select the <strong>MCPs</strong> tab.</li>
+<li>Locate <strong>faq-rag</strong> and open its configuration.</li>
+<li>Enable the server using the toggle. Confirm that the source is <code>rag-mcp/.cursor/mcp.json</code> and the status is <strong>Connected</strong>.</li>
+<li>Confirm that the <code>ask_faq</code> tool is listed and enabled.</li>
+<li>Click <strong>Done</strong>.</li>
+</ol>
+<h4>Test the MCP tool</h4>
+<p>Start a new Agent chat and enter:</p>
+<blockquote>Use the ask_faq tool to answer: How do I reset my password?</blockquote>
+<p>Confirm that Cursor invokes the <code>ask_faq</code> tool rather than reading the FAQ files directly.</p>
+<p>The expected result is guidance to use the password reset link on the login page, citing <code>faq_auth.md</code>. Expand the tool response to verify both the <code>answer</code> and <code>sources</code> fields.</p>
+<p>Cursor starts the MCP server automatically as a local subprocess. No separate server launch is required.</p>
+<p>Once the smoke test passes, try the additional scenarios below. See <a href="#mcp-client">What the tool returns</a> for expected outcomes.</p>
 <div class="table" tabindex="0"><table>
 <thead>
 <tr>
