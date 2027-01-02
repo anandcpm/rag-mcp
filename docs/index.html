@@ -109,11 +109,11 @@ a{color:var(--blue);text-underline-offset:4px}
 <header id="top" class="band" style="padding-bottom:8px"><div class="in"><div>
 <h1>Tech Exercise: RAG + MCP</h1>
 <p class="lead one">MCP tool, <code>ask_faq</code>, finds the right FAQ passage, answers only from it, and names its source.</p>
-</div><nav class="jump" aria-label="Page sections"><a href="#architecture">Data flow diagram</a><a href="#quick-start">Quick Start</a><a href="#mcp-client">What the tool returns</a><a href="#search">Explore top_k</a><a href="#design-decisions">Design decisions</a><a href="#what-comes-next">What comes next</a></nav></div></header>
+</div><nav class="jump" aria-label="Page sections"><a href="#architecture">Interactive walkthrough</a><a href="#quick-start">Quick start</a><a href="#mcp-client">What the tool returns</a><a href="#search">Explore top_k</a><a href="#design-decisions">Design decisions</a><a href="#what-comes-next">What comes next</a></nav></div></header>
 
 <main>
 <section id="architecture" class="band" style="padding-top:20px"><div class="in">
-<div><span class="lab" id="cl">Pick a scenario and follow it through the system.</span><div class="row" id="cases" role="group" aria-labelledby="cl"></div></div>
+<div><span class="lab" id="cl">Pick a scenario and follow the data flow through the system.</span><div class="row" id="cases" role="group" aria-labelledby="cl"></div></div>
 <div class="stage">
  <div class="map" id="map" aria-label="Architecture: an MCP client calls the server wrapper, which calls the RAG core, which reads FAQ files and calls OpenAI">
   <button class="node" id="n-client"><b>AI assistant (MCP client)</b><small>For example Cursor. It decides when to call the tool.</small></button>
@@ -137,7 +137,7 @@ a{color:var(--blue);text-underline-offset:4px}
 <p class="note">Scores, answers and timings were recorded from the real tool on 26 December 2026. Select any box in the diagram to jump to a step that uses it.</p>
 </div></section>
 
-<section class="band guide" id="quick-start"><div class="in"><h2>Quick Start</h2>
+<section class="band guide" id="quick-start"><div class="in"><h2>Quick start</h2>
 <p>Requires Python 3.10 or newer. Python 3.13 is recommended. Check your installed version with <code>python3 --version</code>. If you're using an older version, install a supported Python release before creating the virtual environment.</p>
 <p>You'll also need an OpenAI API key with access to the configured models. Run steps 1–4 in the same Terminal window.</p>
 <h3>1. Clone the repository</h3>

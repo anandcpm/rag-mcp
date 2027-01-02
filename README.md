@@ -190,7 +190,7 @@ Install the recommended Python 3.13 with [Homebrew](https://brew.sh/). If you al
 brew install python@3.13
 ```
 
-If the old virtual environment is active, run `deactivate`. From the `rag-mcp` directory, move it aside with `mv .venv .venv-old`. Resume Quick Start at step 2 to create a new environment.
+If the old virtual environment is active, run `deactivate`. From the `rag-mcp` directory, move it aside with `mv .venv .venv-old`. Resume Quick start at step 2 to create a new environment.
 
 If you have Python 3.10, 3.11, 3.12 or 3.14 instead, use its command in step 2, such as `python3.12 -m venv .venv`.
 
