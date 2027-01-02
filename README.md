@@ -9,7 +9,7 @@ Answers questions from a small set of markdown FAQs, cites the source files, and
 | `faqs/` | Sample corpus |
 | `tests/` | Offline tests; they never call OpenAI |
 | `plan.md` | Requirements and how the build was phased |
-| `walkthrough.html` | Interactive walkthrough of the architecture and data flow. Open the HTML file locally to preview it. |
+| `docs/index.html` | [Interactive walkthrough](https://anandcpm.github.io/rag-mcp/) of the architecture and data flow. Open the HTML file locally to preview it. |
 
 ## Quick start
 

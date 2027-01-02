@@ -1,7 +1,24 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>FAQ tool walkthrough</title>
-<meta name="claude:search" content="Interactive architecture and data flow walkthrough of a small FAQ question-answering tool built with RAG and MCP. Pick a question, step through launch and each stage of a call on a live diagram, and see the business outcome beside the technical detail. Includes a search explorer with a top_k slider, failure cases and design trade-offs. White page with ultramarine accents; an explainer or system diagram demo.">
+<title>Tech Exercise: RAG + MCP</title>
+<meta name="description" content="Follow an ask_faq tool call through FAQ retrieval and see how the MCP tool returns an answer with citations.">
+<link rel="canonical" href="https://anandcpm.github.io/rag-mcp/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="rag-mcp">
+<meta property="og:url" content="https://anandcpm.github.io/rag-mcp/">
+<meta property="og:title" content="rag-mcp — RAG + MCP Tool">
+<meta property="og:description" content="Follow an ask_faq tool call through FAQ retrieval and see how the MCP tool returns an answer with citations.">
+<meta property="og:image" content="https://anandcpm.github.io/rag-mcp/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="An MCP client calls ask_faq to ask about password resets and SSO. The result cites faq_auth.md and faq_sso.md.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="rag-mcp — RAG + MCP Tool">
+<meta name="twitter:description" content="Follow an ask_faq tool call through FAQ retrieval and see how the MCP tool returns an answer with citations.">
+<meta name="twitter:image" content="https://anandcpm.github.io/rag-mcp/og-image.png">
+<meta name="twitter:image:alt" content="An MCP client calls ask_faq to ask about password resets and SSO. The result cites faq_auth.md and faq_sso.md.">
+<meta name="claude:search" content="Interactive architecture and data flow walkthrough of a small FAQ question-answering tool built with RAG and MCP. Pick a question, step through launch and each stage of a tool call on a live diagram, and see the business outcome beside the technical detail. Includes setup steps, recorded tool calls and results, a search explorer with a top_k slider, failure cases and trade-offs. White page with ultramarine accents.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -57,20 +74,45 @@ pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .try{display:grid;gap:28px}@media(min-width:820px){.try{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
 select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:8px 10px;font-size:16px}
 input[type=range]{width:100%;height:44px;accent-color:var(--blue);margin:0}
-.outs{display:grid;border-top:1px solid rgb(255 255 255/.4)}
-.outs article{display:grid;gap:8px 28px;padding:20px 0;border-bottom:1px solid rgb(255 255 255/.4)}
-@media(min-width:760px){.outs article{grid-template-columns:4fr 5fr 5fr}}.outs p b{display:block;font-size:14px;opacity:.85}
-.cost{display:grid;gap:24px 40px}@media(min-width:700px){.cost{grid-template-columns:1fr 1fr}}.cost h3{margin-bottom:6px}
 .note{font-size:14px;color:var(--mute)}
 @media(prefers-reduced-motion:reduce){.link.on u{animation:none;top:17px}}
+.data.plain{border:1px solid var(--line);background:var(--bg)}.head{justify-content:space-between;margin-bottom:8px}.head b{font-size:14px}
+.status{font-weight:600;border-radius:6px;padding:6px 12px;background:var(--blue);color:var(--on)}.status.no{background:var(--bad)}
+optgroup,option{background:var(--bg);color:var(--ink)}
+
+a{color:var(--blue);text-underline-offset:4px}
+.jump{display:flex;flex-wrap:wrap;gap:4px 20px;border-top:1px solid var(--line);padding-top:12px}
+.jump a{font-size:14px;font-weight:600;text-decoration:none;padding:6px 0}
+.jump a:hover{text-decoration:underline}
+.guide{border-top:1px solid var(--line)}
+.guide .in{gap:18px}
+.guide h3{font-size:20px;margin-top:12px}
+.guide p,.guide li{max-width:82ch}
+.guide ul,.guide ol{margin:0;padding-left:24px}
+.guide li+li{margin-top:10px}
+.guide pre{background:var(--soft);padding:18px;border-radius:8px}
+.table{overflow:auto}
+.guide table{border-collapse:collapse;width:100%;font-size:15px}
+.guide th,.guide td{text-align:left;vertical-align:top;padding:12px 16px 12px 0;border-bottom:1px solid var(--line)}
+.guide th{color:var(--mute);font-size:14px}
+@media(max-width:700px){.guide table{min-width:620px}.jump{gap:2px 14px}}
+.exchange{display:grid;gap:18px 28px}
+.exchange .request select{flex:1 1 260px;width:auto}
+.exchange .head{min-height:44px}
+@media(min-width:760px){
+ .exchange{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .exchange>.row{align-self:center}
+ .exchange #why{grid-column:2}
+}
+.exchange .prompt{padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--line)}
 </style></head><body>
-<header class="band" style="padding-bottom:8px"><div class="in"><div>
-<h1>SE Tech Exercise: RAG + MCP</h1>
+<header id="top" class="band" style="padding-bottom:8px"><div class="in"><div>
+<h1>Tech Exercise: RAG + MCP</h1>
 <p class="lead one">MCP tool, <code>ask_faq</code>, finds the right FAQ passage, answers only from it, and names its source.</p>
-</div></div></header>
+</div><nav class="jump" aria-label="Page sections"><a href="#architecture">Data flow diagram</a><a href="#quick-start">Quick Start</a><a href="#mcp-client">What the tool returns</a><a href="#search">Explore top_k</a><a href="#design-decisions">Design decisions</a><a href="#what-comes-next">What comes next</a></nav></div></header>
 
 <main>
-<section class="band" style="padding-top:20px"><div class="in">
+<section id="architecture" class="band" style="padding-top:20px"><div class="in">
 <div><span class="lab" id="cl">Pick a scenario and follow it through the system.</span><div class="row" id="cases" role="group" aria-labelledby="cl"></div></div>
 <div class="stage">
  <div class="map" id="map" aria-label="Architecture: an MCP client calls the server wrapper, which calls the RAG core, which reads FAQ files and calls OpenAI">
@@ -95,26 +137,173 @@ input[type=range]{width:100%;height:44px;accent-color:var(--blue);margin:0}
 <p class="note">Scores, answers and timings were recorded from the real tool on 26 December 2026. Select any box in the diagram to jump to a step that uses it.</p>
 </div></section>
 
-<section class="band soft"><div class="in">
-<div><h2>Try the search yourself</h2><p class="lead">The setting <code>top_k</code> controls how many passages the model gets to read. If they all come from one file, the tool adds the best passage from another, so two sources are always available.</p></div>
+<section class="band guide" id="quick-start"><div class="in"><h2>Quick Start</h2>
+<p>Requires Python 3.10 or newer. Python 3.13 is recommended. Check your installed version with <code>python3 --version</code>. If you're using an older version, install a supported Python release before creating the virtual environment.</p>
+<p>You'll also need an OpenAI API key with access to the configured models. Run steps 1–4 in the same Terminal window.</p>
+<h3>1. Clone the repository</h3>
+<pre><code>git clone https://github.com/anandcpm/rag-mcp.git
+cd rag-mcp</code></pre>
+<h3>2. Create the virtual environment and install dependencies</h3>
+<pre><code>python3.13 -m venv .venv
+source .venv/bin/activate
+python --version  # Expect Python 3.13.x
+python -m pip install -r requirements.txt</code></pre>
+<h3>3. Enter your API key</h3>
+<p>In macOS Terminal (zsh), run this block and paste your key at the prompt. Press Enter. The key stays hidden.</p>
+<pre><code>read -s &quot;OPENAI_API_KEY?Enter OpenAI API key: &quot;
+export OPENAI_API_KEY
+echo</code></pre>
+<h3>4. Connect the server to Cursor</h3>
+<p>There is no server to start yourself: the MCP client launches it. From the <code>rag-mcp</code> folder, run this block to create Cursor's config with your own paths and key.</p>
+<pre><code>mkdir -p .cursor
+cat &gt; .cursor/mcp.json &lt;&lt;EOF_CONFIG
+{
+  &quot;mcpServers&quot;: {
+    &quot;faq-rag&quot;: {
+      &quot;command&quot;: &quot;$PWD/.venv/bin/python&quot;,
+      &quot;args&quot;: [&quot;$PWD/mcp_server.py&quot;],
+      &quot;env&quot;: { &quot;OPENAI_API_KEY&quot;: &quot;$OPENAI_API_KEY&quot; }
+    }
+  }
+}
+EOF_CONFIG</code></pre>
+<p>The file contains your key. Git ignores <code>.cursor/</code>, so it isn't committed. Other MCP clients need the same <code>command</code>, <code>args</code> and <code>env</code>.</p>
+<h3>5. Test the tool</h3>
+<p><strong>Recommended · Cursor</strong> — Open the <code>rag-mcp</code> folder in Cursor and turn on <code>faq-rag</code> in the MCP settings. It should list one tool, <code>ask_faq</code>. In a new chat, start each question with “Use the ask_faq tool:” so Cursor calls the tool instead of reading the FAQ files directly.</p>
+<p>Here are a few examples.</p>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Example</th>
+<th>Expected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Multi-document retrieval</td>
+<td>How do I reset my password and turn on SSO?</td>
+<td>The answer cites both <code>faq_auth.md</code> and <code>faq_sso.md</code>.</td>
+</tr>
+<tr>
+<td>Equity vesting</td>
+<td>How much of my equity is vested after 3 years?</td>
+<td>55% vested, citing <code>faq_employee.md</code>.</td>
+</tr>
+<tr>
+<td>Missing information</td>
+<td>What is the dress code?</td>
+<td>The answer says the FAQs don't provide the information and cites no file.</td>
+</tr>
+<tr>
+<td>Retrieval with <code>top_k=1</code></td>
+<td>When are equity grants reviewed?</td>
+<td>March, citing <code>faq_employee.md</code>, with at least two distinct files in <code>sources</code>.</td>
+</tr>
+<tr>
+<td>Input validation</td>
+<td>Blank question or <code>top_k=11</code></td>
+<td>Tool error</td>
+</tr>
+</tbody>
+</table></div>
+<p>Cursor words the final reply itself, so it may leave out a citation or correct an invalid <code>top_k</code> before calling the tool.</p>
+<p><strong>Quick check without Cursor</strong> — In the Terminal window from step 3, run the RAG core on its own.</p>
+<pre><code>echo &quot;How do I reset my password?&quot; | python rag_core.py</code></pre>
+<p>Expect this answer, though the wording can vary:</p>
+<pre><code>{&quot;answer&quot;: &quot;Use the reset link on the login page. [faq_auth.md]&quot;, &quot;sources&quot;: [&quot;faq_auth.md&quot;, &quot;faq_sso.md&quot;]}</code></pre>
+<p>To reuse the key in a file, put <code>OPENAI_API_KEY=sk-...</code> in <code>.env</code> (ignored by Git) and load it with <code>set -a; source .env; set +a</code>.</p>
+<p>Tests: <code>pip install -r requirements-dev.txt &amp;&amp; pytest</code>.</p>
+</div></section>
+<section id="mcp-client" class="band soft"><div class="in">
+<div><h2>What the tool returns</h2><p class="lead">Choose a request to compare what you ask with the recorded tool call and its result.</p></div>
+<div class="exchange">
+ <div class="row request"><label for="rq"><strong>Request</strong></label><select id="rq"></select></div>
+ <div class="row" aria-live="polite"><span id="status"></span><span class="note" id="ms"></span></div>
+ <div class="data plain"><div class="row head"><b>Ask in Cursor</b><button id="copy">Copy</button></div><pre id="code" class="prompt"></pre><div class="head"><b>What the tool receives</b></div><div id="args"></div></div>
+ <div class="data plain"><div class="row head"><b id="rl"></b></div><div id="resp"></div></div>
+ <p id="why" aria-live="polite"></p>
+</div>
+<p class="note">Recorded through an MCP client on 1 January 2027. Wording can vary between runs. Cursor writes its own reply from the result, and may correct a bad value before calling the tool.</p>
+</div></section>
+<section id="search" class="band"><div class="in">
+<div><h2>Explore top_k</h2><p class="lead">Move the slider to see how <code>top_k</code> changes which passages the model reads. If they all come from one file, the tool adds the best passage from another, so two sources are always available.</p></div>
 <div class="try"><div class="panel">
 <div><label class="lab" for="tq">Question</label><select id="tq"></select></div>
 <div><label class="lab" for="tk">Passages to retrieve: <span id="tkv">4</span></label><input type="range" id="tk" min="1" max="10" value="4"></div>
 <p id="say" aria-live="polite"></p></div>
 <div id="bars"></div></div>
 </div></section>
-
-<section class="band blue"><div class="in"><h2>What each design choice buys the business</h2><div class="outs" id="outs"></div></div></section>
-
-<section class="band"><div class="in"><h2>What it costs, and what comes next</h2><div class="cost">
-<div><h3>It depends on OpenAI</h3><p>The tool can't start or answer while OpenAI is unreachable. Each call waits up to 20 seconds and retries twice, then fails with a clear message.</p></div>
-<div><h3>A listed source may not be the proof</h3><p>The tool always returns two files when it can. The citation inside the answer shows which one actually supports it.</p></div>
-<div><h3>It is sized for a small FAQ set</h3><p>Six passages fit in memory and are searched in full. Thousands of documents would call for a stored index, so they aren't re-embedded at every launch.</p></div>
-<div><h3>It runs on one person's machine</h3><p>Each assistant starts its own copy. Sharing it across a team means serving it over HTTP with sign-in.</p></div>
-</div>
-<p><strong>First step before scaling:</strong> a larger set of test questions, run on every change, so accuracy is measured and not assumed.</p>
+<section class="band guide" id="design-decisions"><div class="in"><h2>Design decisions</h2>
+<div class="table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Why</th>
+<th>Trade-off</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Split by question, then sentence</td>
+<td>Plain 200-character slices cut words in half and mix unrelated answers</td>
+<td>Assumes FAQ-shaped markdown</td>
+</tr>
+<tr>
+<td>Repeat the question on every chunk</td>
+<td>The second half of a long answer still names its topic</td>
+<td>Full chunks run slightly over 200 characters (longest: 222)</td>
+</tr>
+<tr>
+<td>In-memory matrix, no vector database</td>
+<td>Exact and instant for 6 chunks, with nothing to deploy</td>
+<td>Re-embeds the corpus on every launch</td>
+</tr>
+<tr>
+<td>Add a chunk from a second file when the top 4 share one</td>
+<td>Meets the two-source rule without losing a better match</td>
+<td>That file may be only loosely related</td>
+</tr>
+<tr>
+<td>Cited files first in <code>sources</code></td>
+<td>Shows what supports the answer; invented filenames are ignored</td>
+<td>An &quot;I don't know&quot; answer still lists two files</td>
+</tr>
+<tr>
+<td>Index built at launch, not import</td>
+<td>A bad key or empty corpus stops the server at once; tests stay offline</td>
+<td>Launch needs OpenAI to be reachable</td>
+</tr>
+<tr>
+<td>Out-of-range <code>top_k</code> is rejected</td>
+<td>The limits are in the tool schema, so the client can see them and correct itself</td>
+<td>The client may need a second call</td>
+</tr>
+<tr>
+<td>MCP SDK limited to 1.x</td>
+<td>The starter was written for it; 2.x renames the server class it imports</td>
+<td>Moving to 2.x is a later change</td>
+</tr>
+<tr>
+<td>Newer default models than the starter</td>
+<td><a href="https://developers.openai.com/api/docs/deprecations">OpenAI lists</a> <code>gpt-3.5-turbo</code> as shut down on 2026-10-23</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Extras.</strong> Model calls have a timeout and retries. The log goes to stderr, because stdout carries the MCP messages. It has one line per question with the time taken and the similarity scores, but not the question text, which may be personal.</p>
 </div></section>
-</main>
+<section class="band guide" id="what-comes-next"><div class="in"><h2>What comes next</h2>
+<p>The tool currently searches six passages in memory and relies on OpenAI at launch and for each answer. As the FAQ collection grows, start by measuring answer quality before changing retrieval.</p>
+<ol>
+<li><strong>Evaluation set:</strong> a file of questions with expected sources, run on every change.</li>
+<li><strong>Similarity floor:</strong> skip the model call when nothing scores well. Use a labeled evaluation set to choose a cutoff.</li>
+<li><strong>Persistent index:</strong> a vector store such as pgvector, re-embedding only the files that changed.</li>
+<li><strong>Hybrid search and reranking:</strong> once there are enough documents for near-misses to matter.</li>
+<li><strong>Service concerns:</strong> HTTP transport, authentication, rate limits, and metrics before sharing it beyond one machine.</li>
+</ol>
+</div></section>
+<footer class="band"><div class="in"><a href="#top">Back to top ↑</a></div></footer></main>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -172,12 +361,26 @@ $('tq').innerHTML=R.map((r,i)=>`<option value="${i}">${esc(r.q)}</option>`).join
 const search=()=>{const i=+$('tq').value,k=+$('tk').value,p=pick(i,k);$('tkv').textContent=k;$('bars').innerHTML=bars(i,k);
 const n=p.top.length;$('say').textContent=p.add!==null?`The top ${n===1?'passage comes':n+' passages all come'} from ${C[p.top[0]][0]}, so the best passage from ${C[p.add][0]} is added. The model reads ${n+1}.`:n<k?`There are only 6 passages, so the model reads all of them.`:`The top ${n} passages already cover at least two files, so nothing is added.`};
 $('tq').oninput=$('tk').oninput=search;
-$('outs').innerHTML=[
-['Answers people can trust','The model may use only the retrieved FAQ text, must cite it, and must say when it doesn’t know.','All ten live questions were answered correctly, including three the FAQs don’t cover.'],
-['Works where people already are','The tool uses MCP, a common standard, so the answer engine doesn’t depend on one assistant.','Cursor started the server, called the tool and showed the right equity answer.'],
-['Little to run or secure','No database, no web server, no open port. The key stays in a file that Git ignores.','Two Python files, starting in about a second.'],
-['Problems surface early and safely','Launch checks, published limits, timeouts and short error messages.','37 automated tests cover this and run without calling OpenAI.']
-].map(o=>`<article><h3>${o[0]}</h3><p><b>Design choice</b>${o[1]}</p><p><b>Evidence so far</b>${o[2]}</p></article>`).join('');
-draw();search();
+// MCP client. Every result below was recorded from the running tool; error text leaves out the library's debug details.
+const Q=[
+{"g": "Questions", "n": "How do I reset my password?", "ask": "Use the ask_faq tool: How do I reset my password?", "a": {"question": "How do I reset my password?"}, "err": false, "ms": 992, "r": {"answer": "Use the reset link on the login page. [faq_auth.md]", "sources": ["faq_auth.md", "faq_sso.md"]}, "w": "The answer names its file in brackets, and <code>sources</code> lists it first."},
+{"g": "Questions", "n": "How much of my equity is vested after 3 years?", "ask": "Use the ask_faq tool: How much of my equity is vested after 3 years?", "a": {"question": "How much of my equity is vested after 3 years?"}, "err": false, "ms": 2452, "r": {"answer": "After 3 years, 55% of your equity is vested (10% after year 1 plus 22.5% in each of years 2 and 3). [faq_employee.md]", "sources": ["faq_employee.md", "faq_sso.md"]}, "w": "The FAQ gives yearly rates. The model adds up 10% + 22.5% + 22.5%."},
+{"g": "Questions", "n": "How do I reset my password and turn on SSO?", "ask": "Use the ask_faq tool: How do I reset my password and turn on SSO?", "a": {"question": "How do I reset my password and turn on SSO?"}, "err": false, "ms": 1539, "r": {"answer": "Use the reset link on the login page to reset your password. [faq_auth.md] To enable SSO, contact your admin. [faq_sso.md]", "sources": ["faq_sso.md", "faq_auth.md"]}, "w": "Two topics, two files, one call."},
+{"g": "Questions", "n": "What is the dress code?", "ask": "Use the ask_faq tool: What is the dress code?", "a": {"question": "What is the dress code?"}, "err": false, "ms": 926, "r": {"answer": "I don't know based on the FAQs.", "sources": ["faq_employee.md", "faq_sso.md"]}, "w": "This is still a success: the call was fine and the tool handled it. Two files are listed, but neither supports an answer."},
+{"g": "Questions", "n": "When are equity grants reviewed? (top_k 1)", "ask": "Use the ask_faq tool with top_k 1: When are equity grants reviewed?", "a": {"question": "When are equity grants reviewed?", "top_k": 1}, "err": false, "ms": 2041, "r": {"answer": "Equity grants are reviewed annually in March. [faq_employee.md]", "sources": ["faq_employee.md", "faq_sso.md"]}, "w": "Only one passage was asked for, but one from a second file is added so that two sources can be listed."},
+{"g": "Edge case tests", "n": "Blank question", "ask": "Call the ask_faq tool with a question of only spaces.", "a": {"question": "   "}, "err": true, "ms": 2, "r": "Error executing tool ask_faq: `question` is required", "w": "Spaces are trimmed before the check, so a blank question can’t slip through."},
+{"g": "Edge case tests", "n": "Missing question", "ask": "Call the ask_faq tool without a question.", "a": {}, "err": true, "ms": 2, "r": "Error executing tool ask_faq: 1 validation error for ask_faqArguments\nquestion\n  Field required", "w": "The tool’s published rules mark <code>question</code> as required."},
+{"g": "Edge case tests", "n": "top_k above the limit", "ask": "Use the ask_faq tool with top_k 11: What is the PTO policy?", "a": {"question": "What is the PTO policy?", "top_k": 11}, "err": true, "ms": 1, "r": "Error executing tool ask_faq: 1 validation error for ask_faqArguments\ntop_k\n  Input should be less than or equal to 10", "w": "The upper limit keeps the cost of each call predictable."},
+{"g": "Edge case tests", "n": "top_k below the minimum", "ask": "Use the ask_faq tool with top_k 0: What is the PTO policy?", "a": {"question": "What is the PTO policy?", "top_k": 0}, "err": true, "ms": 1, "r": "Error executing tool ask_faq: 1 validation error for ask_faqArguments\ntop_k\n  Input should be greater than or equal to 1", "w": "At least one passage is needed to answer from."},
+{"g": "Edge case tests", "n": "top_k not a number", "ask": "Use the ask_faq tool with top_k abc: What is the PTO policy?", "a": {"question": "What is the PTO policy?", "top_k": "abc"}, "err": true, "ms": 1, "r": "Error executing tool ask_faq: 1 validation error for ask_faqArguments\ntop_k\n  Input should be a valid integer, unable to parse string as an integer", "w": "The error names the field, so the assistant can correct it and retry."}];
+$('rq').innerHTML=[...new Set(Q.map(x=>x.g))].map(g=>`<optgroup label="${g}">${Q.map((x,i)=>x.g===g?`<option value="${i}">${esc(x.n)}</option>`:'').join('')}</optgroup>`).join('');
+const send=()=>{const x=Q[+$('rq').value];
+$('code').textContent=x.ask;$('copy').textContent='Copy';$('args').innerHTML=pre(x.a);
+$('status').textContent=x.err?'Tool error':'Success';$('status').className='status'+(x.err?' no':'');$('ms').textContent=x.ms>99?`${(x.ms/1000).toFixed(1)} seconds`:`${x.ms} millisecond${x.ms===1?'':'s'}`;
+$('rl').textContent=x.err?'Error text (shortened)':'Tool result';
+$('resp').innerHTML=pre(x.r);$('why').innerHTML=x.w};
+$('rq').oninput=send;
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('code').textContent);$('copy').textContent='Copied'}catch{const g=getSelection();g.selectAllChildren($('code'));$('copy').textContent='Selected, press Cmd or Ctrl+C'}};
+draw();send();search();
 }
 </script></body></html>
