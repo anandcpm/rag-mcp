@@ -160,15 +160,15 @@ The first four requests omit `top_k`. The last explicitly sets `top_k` to 1. Whe
 
 ### Edge case tests
 
-These check that the tool rejects bad input with a clear message. You don't type the JSON: you ask in plain English, and the MCP client sends the arguments to the tool as JSON. Cursor may correct a bad value before sending it, so you might not see every error there.
+These check that the tool rejects bad input with a clear message. Cursor may correct a bad value before calling the tool, so you might not see every error there.
 
-| Test | Arguments the tool receives | Expected error message |
+| Test | Example | Expected |
 |---|---|---|
-| Blank question | `{"question": "   "}` | `` `question` is required `` |
-| Missing question | `{}` | `question`: `Field required` |
-| `top_k` above the limit | `{"question": "What is the PTO policy?", "top_k": 11}` | `top_k`: `Input should be less than or equal to 10` |
-| `top_k` below the minimum | `{"question": "What is the PTO policy?", "top_k": 0}` | `top_k`: `Input should be greater than or equal to 1` |
-| `top_k` not a number | `{"question": "What is the PTO policy?", "top_k": "abc"}` | `top_k`: `Input should be a valid integer` |
+| Blank question | A question with only spaces | Tool error: `question` is required. |
+| Missing question | No question sent | Tool error: `question` field required. |
+| `top_k` above the limit | What is the PTO policy? with `top_k=11` | Tool error: `top_k` should be less than or equal to 10. |
+| `top_k` below the minimum | What is the PTO policy? with `top_k=0` | Tool error: `top_k` should be greater than or equal to 1. |
+| `top_k` not a number | What is the PTO policy? with `top_k=abc` | Tool error: `top_k` should be a valid integer. |
 
 ## Scaling this up
 
