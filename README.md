@@ -64,11 +64,31 @@ EOF_CONFIG
 
 The file contains your key. Git ignores `.cursor/`, so it isn't committed. Other MCP clients need the same `command`, `args` and `env`.
 
-### 5. Test the tool
+### 5. Test with MCP Client (Cursor)
 
-**Recommended · Cursor** — Open the `rag-mcp` folder in Cursor and turn on `faq-rag` in the MCP settings. It should list one tool, `ask_faq`. In a new chat, start each question with “Use the ask_faq tool:” so Cursor calls the tool instead of reading the FAQ files directly.
+Once the project-specific MCP configuration is created, follow these steps:
 
-Here are a few examples. See [Results](#results) for all expected outcomes.
+1. Open Cursor.
+2. Select **File → Open Folder** and choose the local `rag-mcp` repository.
+3. Select **Customize** from the left sidebar, then select the **MCPs** tab.
+4. Locate **faq-rag** and open its configuration.
+5. Enable the server using the toggle. Confirm that the source is `rag-mcp/.cursor/mcp.json` and the status is **Connected**.
+6. Confirm that the `ask_faq` tool is listed and enabled.
+7. Click **Done**.
+
+#### Test the MCP tool
+
+Start a new Agent chat and enter:
+
+> Use the ask_faq tool to answer: How do I reset my password?
+
+Confirm that Cursor invokes the `ask_faq` tool rather than reading the FAQ files directly.
+
+The expected result is guidance to use the password reset link on the login page, citing `faq_auth.md`. Expand the tool response to verify both the `answer` and `sources` fields.
+
+Cursor starts the MCP server automatically as a local subprocess. No separate server launch is required.
+
+Once the smoke test passes, try the additional scenarios below. See [Results](#results) for expected outcomes.
 
 | Test | Example | Expected |
 |---|---|---|
